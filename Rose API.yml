@@ -703,8 +703,8 @@ paths:
     post:
       tags:
         - "Youtube"
-      summary: "YouTube 단건 영상 및 플레이리스트 재생"
-      description: "단건 영상 재생 시에는 `id`만 전달하고, 플레이리스트 재생 시에는 `url`과 `shuffle` 여부를 함께 전달하여 재생합니다."
+      summary: "YouTube 영상 및 플레이리스트 재생"
+      description: "단건 영상 재생 시에는 `id`만 전달하고, 플레이리스트 재생 시에는 `url`과 `shuffle` 여부를 함께 전달하여 일반 YouTube 영상을 재생합니다."
       requestBody:
         required: true
         content:
@@ -750,6 +750,114 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommonResponse'
+
+  /rose_youtube_music_play:
+    post:
+      tags:
+        - "Youtube"
+      summary: "YouTube Music 재생"
+      description: "단건 영상, 플레이리스트/앨범 URL, 또는 다중 ID 배열을 전달하여 YouTube Music 전용 플레이어를 통해 재생합니다."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "재생할 YouTube 영상 단건 ID"
+                  example: "Pksr9T8m_aA"
+                url:
+                  type: string
+                  description: "재생할 앨범 또는 플레이리스트 URL"
+                  example: "https://music.youtube.com/playlist?list=LL"
+                shuffle:
+                  type: boolean
+                  description: "셔플 재생 여부 (URL 플레이리스트 및 다중 ID 재생 시 적용)"
+                  example: true
+                ids:
+                  type: array
+                  description: "여러 개의 영상 ID를 한 번에 재생할 때 사용"
+                  items:
+                    type: string
+                  example: ["id1", "id2", "id3"]
+                index:
+                  type: integer
+                  description: "ids 배열 다중 재생 시 시작할 인덱스 (기본값: 0)"
+                  example: 0
+                startId:
+                  type: string
+                  description: "ids 배열 재생 시 시작할 특정 영상 ID (선택 사항)"
+                items:
+                  type: array
+                  description: "다중 재생 시 메타데이터 조회 없이 즉시 UI에 표시할 트랙 정보 목록 (선택 사항)"
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      title:
+                        type: string
+                      artist:
+                        type: string
+                      thumbnail:
+                        type: string
+                title:
+                  type: string
+                  description: "단건/URL 재생 시 메타데이터 조회 없이 즉시 UI에 표시할 곡 제목 (선택 사항)"
+                artist:
+                  type: string
+                  description: "단건/URL 재생 시 즉시 UI에 표시할 아티스트명 (선택 사항)"
+                thumbnail:
+                  type: string
+                  description: "단건/URL 재생 시 즉시 UI에 표시할 썸네일 이미지 URL (선택 사항)"
+            examples:
+              singlePlay:
+                summary: "단건 재생 (UI 메타포함)"
+                value:
+                  id: "Pksr9T8m_aA"
+                  title: "Wanna Be Startin' Somethin'"
+                  artist: "Michael Jackson"
+              playlistPlay:
+                summary: "플레이리스트/앨범 재생 (셔플)"
+                value:
+                  url: "https://music.youtube.com/playlist?list=LL"
+                  shuffle: true
+              arrayPlay:
+                summary: "ID 배열 다중 재생"
+                value:
+                  ids: ["Pksr9T8m_aA", "id2", "id3"]
+                  index: 0
+                  shuffle: false
+      responses:
+        '200':
+          description: "명령 전달 성공"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+  
+  /rose_youtube_login_get:
+    post:
+      tags:
+        - "Youtube"
+      summary: "YouTube / YTMusic 로그인 상태 조회"
+      description: "YouTube 탭 또는 YTMusic 진입 시 로그인 여부를 확인합니다. (false 반환 시 로즈원 클라이언트에서 로그인 팝업 노출 및 원격 화면 이동 처리)"
+      responses:
+        '200':
+          description: "조회 성공"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      isLogin:
+                        type: boolean
+                        description: "로그인 상태 (true: 로그인 완료, false: 미로그인)"
+                        example: false
 
 
 components:
