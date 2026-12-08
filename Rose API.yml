@@ -859,6 +859,116 @@ paths:
                         description: "로그인 상태 (true: 로그인 완료, false: 미로그인)"
                         example: false
 
+  /audio_setting_info_get:
+    post:
+      tags:
+        - "AudioSetting"
+      summary: "오디오 설정 메뉴 목록 및 현재 값 조회"
+      description: |
+        세트 [설정 > 오디오 설정] 화면의 메뉴 목록과 각 메뉴의 현재 값을 조회합니다.
+
+        - `data` 배열의 순서가 세트 화면의 표시 순서입니다. RC는 받은 순서 그대로 표시해야 합니다(정렬·재배치 금지).
+        - 메뉴 구성은 모델과 기기 상태에 따라 달라집니다. 목록에 없는 메뉴는 표시하지 않습니다.
+        - 메뉴명·번역은 RC에서 `type` 값을 기준으로 자체 처리합니다.
+        - 처음 보는 `type`은 표시하지 않고 건너뜁니다(이후 세트에 메뉴가 추가되어도 RC가 멈추지 않도록).
+        - `type`별 값 형식·범위·노출 조건은 `AudioSettingItem` 스키마를 참고하세요.
+        - 세트에서 오디오 설정이 바뀌면 기기가 RC로 알림(`messageType` = `audio_setting_change`, 다른 데이터 없음)을 보냅니다. RC는 이 알림을 받으면 이 API를 다시 호출해 목록을 갱신합니다. RC가 `audio_setting_info_set`으로 바꾼 경우에는 알림이 오지 않습니다(응답 목록으로 갱신).
+      responses:
+        '200':
+          description: "조회 성공"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        description: "오디오 설정 메뉴 목록 (세트 화면 표시 순서)"
+                        items:
+                          $ref: '#/components/schemas/AudioSettingItem'
+              example:
+                code: "G0000"
+                status:
+                  errorCd: ""
+                  errorMsg: ""
+                  outs: "OK"
+                version: "1.0.9"
+                data:
+                  - { type: "SONG_OPTION", value: 17 }
+                  - { type: "INOUT", value: "" }
+                  - { type: "EQUALIZER", value: "" }
+                  - { type: "GAPLESS", value: true }
+                  - { type: "FADE_IN_OUT", value: false }
+                  - { type: "PCM_DELAY", value: 500 }
+                  - { type: "DSD_DELAY", value: 500 }
+                  - { type: "DAC_TEST", value: false }
+                  - { type: "VU_METER_REFERENCE", value: 0 }
+                  - { type: "USB_DAC_NOTI", value: true }
+                  - { type: "PAUSE_SEEK_MUTE", value: false }
+                  - { type: "MAX_VOLUME_SETTING", value: 99 }
+                  - { type: "INIT_VOLUME_SETTING_ON_OFF", value: true }
+                  - { type: "INIT_VOLUME_SETTING", value: 20 }
+                  - { type: "APP_BIT_PERFECT", value: false }
+
+  /audio_setting_info_set:
+    post:
+      tags:
+        - "AudioSetting"
+      summary: "오디오 설정 값 변경"
+      description: |
+        오디오 설정 메뉴 1개의 값을 변경합니다.
+
+        - `value`의 타입은 `audio_setting_info_get`에서 받은 타입과 같아야 합니다(Boolean은 Boolean, 숫자는 숫자).
+        - 이동형 메뉴(`INOUT`, `EQUALIZER`, `EQUALIZER_HW_SETTING`, `SRC_VOL`)는 변경 대상이 아닙니다.
+        - 응답은 변경이 반영된 **전체 목록**입니다(`audio_setting_info_get`과 같은 형식). 메뉴가 늘거나 줄 수 있으므로(예: `INIT_VOLUME_SETTING_ON_OFF`) RC는 응답 목록으로 화면을 다시 그립니다.
+        - 세트가 띄우는 확인/안내 팝업은 RC에서 자체 처리합니다: `CLOCK_SETTING` 변경 확인, `APP_BIT_PERFECT` 켤 때 안내, `VU_METER_REFERENCE` 변경 불가 안내, RoseAmp 미연결 안내.
+        - 실패 시 기존 API와 같은 규칙으로 응답합니다: `code` = E 코드, `status.outs` = `FAIL`, `status.errorMsg` = 사유. `E0001` 지원하지 않는 type(목록에 없음, 이동형 메뉴 포함), `E0002` 잘못된 값(타입이 다르거나 범위 밖), `E0003` 지금 변경할 수 없음(소프트 볼륨 사용 중 VU 기준, RoseAmp 연결 실패). 실패 시에도 `data`에 현재 목록을 내려주므로 RC는 그 목록으로 다시 동기화합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - value
+              properties:
+                type:
+                  $ref: '#/components/schemas/AudioSettingType'
+                value:
+                  description: "변경할 값 (타입은 type별 정의를 따름)"
+                  oneOf:
+                    - type: boolean
+                    - type: integer
+                  example: false
+            examples:
+              toggle:
+                summary: "토글 메뉴 (GAPLESS 끄기)"
+                value: { type: "GAPLESS", value: false }
+              number:
+                summary: "숫자 메뉴 (PCM_DELAY 600ms)"
+                value: { type: "PCM_DELAY", value: 600 }
+              select:
+                summary: "선택 메뉴 (VU_METER_REFERENCE Output gain)"
+                value: { type: "VU_METER_REFERENCE", value: 1 }
+      responses:
+        '200':
+          description: "변경 성공 (변경 후 전체 목록 반환)"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        description: "변경 반영 후 오디오 설정 메뉴 목록 (세트 화면 표시 순서)"
+                        items:
+                          $ref: '#/components/schemas/AudioSettingItem'
+
 
 components:
   schemas:
@@ -1190,3 +1300,70 @@ components:
             - "ja"
             - "fil"
             - "en"
+
+    AudioSettingType:
+      type: string
+      description: |
+        오디오 설정 메뉴 종류. 형태는 4가지입니다.
+        **토글**(Boolean, true = 켜짐) · **선택**(정해진 값 중 하나) · **숫자**(+/- 버튼, 범위 끝에서 버튼 비활성화) · **이동**(RC 자체 화면으로 연결, value는 `""`).
+
+        | type | 형태 | value | 범위 · 선택지 | 노출 조건 | 비고 |
+        | --- | --- | --- | --- | --- | --- |
+        | `SONG_OPTION` | 선택 | Int, 세트 저장값 그대로 | `REMOTE_PLAY_TYPE_LAST_ADD`, `REMOTE_PLAY_TYPE_REPLACE`, `REMOTE_PLAY_TYPE_DIRECT_ADD`, `REMOTE_PLAY_TYPE_CURRENT_PLAY_NEXT_ADD`, 17(`MUSIC_QUEUE_FROM_DIRECT_ADD`), 18(`MUSIC_QUEUE_FROM_CLEAN_ADD`), 19(`MUSIC_QUEUE_FROM_NEXT_ADD`) (세트 표시 순서) | 전 모델 | 기본값 `REMOTE_PLAY_TYPE_DIRECT_ADD` |
+        | `INOUT` | 이동 | `""` | - | 전 모델 | 입출력 설정 화면 |
+        | `CLOCK_SETTING` | 선택 | Int | 0 Internal Clock, 1 External Clock 50Ω, 2 External Clock 75Ω | RK3588: RS130, RS131A / RK3399: RS130 | 변경 전 확인 팝업 필요 |
+        | `EQUALIZER` | 이동 | `""` | - | RK3588: RS130·RS131A·RS150·RS151·RS151A 제외 / RK3399: RS130·RS150 제외 | |
+        | `EQUALIZER_HW_SETTING` | 이동 | `""` | - | RK3588 RS521A만 | 세트 표기 "DSP" |
+        | `GAPLESS` | 토글 | Boolean | - | 전 모델 | |
+        | `FADE_IN_OUT` | 토글 | Boolean | - | 전 모델 | |
+        | `POWER_SAVE` | 토글 | Boolean | - | RS150 + XMOS 보드 | |
+        | `RELAY_INFO` | 토글 | Boolean | - | RS250, MS5200 | 아날로그 릴레이 |
+        | `SRC_VOL` | 이동 | `""` | - | RK3588: RS150·RS250·RS520·MS5200·RS451·RS151·RS151A·RS451A / RK3399: RS150·RS250·RS520·MS5200 | 소스별 볼륨 설정 화면 |
+        | `PCM_DELAY` | 숫자 | Int (ms) | 0 ~ 10000, 100 단위 | 전 모델 | 기본값 500 |
+        | `DSD_DELAY` | 숫자 | Int (ms) | 0 ~ 3000, 100 단위 | 전 모델 | 기본값 500 |
+        | `DAC_TEST` | 토글 | Boolean | - | 전 모델 | |
+        | `VU_METER_REFERENCE` | 선택 | Int | 0 Input gain, 1 Output gain | 전 모델 | 소프트 볼륨 사용 중이면 항상 0, 변경 불가 |
+        | `USB_DAC_NOTI` | 토글 | Boolean | - | 전 모델 | 세트 화면 체크 상태와 같음 |
+        | `ROSE_AMP_POWER_LINK` | 토글 | Boolean | - | RoseAmp 등록 시 | 기본값 true. 앰프 응답 확인 후 변경 |
+        | `PAUSE_SEEK_MUTE` | 토글 | Boolean | - | 전 모델 | |
+        | `MAX_VOLUME_SETTING` | 숫자 | Int | 0 ~ 99, 1 단위 | 전 모델 | 기본값 99. 현재 볼륨보다 낮추면 현재 볼륨도 내려감 |
+        | `INIT_VOLUME_SETTING_ON_OFF` | 토글 | Boolean | - | 전 모델 | 변경 시 `INIT_VOLUME_SETTING` 메뉴가 생기거나 사라짐 |
+        | `INIT_VOLUME_SETTING` | 숫자 | Int | 0 ~ 99, 1 단위 | `INIT_VOLUME_SETTING_ON_OFF`가 true일 때 | 기본값 0 |
+        | `APP_BIT_PERFECT` | 토글 | Boolean | - | RK3588 전 모델 (RK3399 없음) | 켤 때 안내 팝업 |
+      enum:
+        - SONG_OPTION
+        - INOUT
+        - CLOCK_SETTING
+        - EQUALIZER
+        - EQUALIZER_HW_SETTING
+        - GAPLESS
+        - FADE_IN_OUT
+        - POWER_SAVE
+        - RELAY_INFO
+        - SRC_VOL
+        - PCM_DELAY
+        - DSD_DELAY
+        - DAC_TEST
+        - VU_METER_REFERENCE
+        - USB_DAC_NOTI
+        - ROSE_AMP_POWER_LINK
+        - PAUSE_SEEK_MUTE
+        - MAX_VOLUME_SETTING
+        - INIT_VOLUME_SETTING_ON_OFF
+        - INIT_VOLUME_SETTING
+        - APP_BIT_PERFECT
+      example: "GAPLESS"
+
+    AudioSettingItem:
+      type: object
+      description: "오디오 설정 메뉴 1개"
+      properties:
+        type:
+          $ref: '#/components/schemas/AudioSettingType'
+        value:
+          description: "현재 값. 토글 = Boolean, 선택·숫자 = Integer, 이동 = 빈 문자열(\"\"). type별 정의는 AudioSettingType 참고"
+          oneOf:
+            - type: boolean
+            - type: integer
+            - type: string
+          example: true
