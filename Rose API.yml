@@ -969,6 +969,20 @@ paths:
                         items:
                           $ref: '#/components/schemas/AudioSettingItem'
 
+ /rose_ota_force_update:
+    post:
+      tags:
+        - "Device"
+      summary: "강제 OTA 업데이트 실행"
+      description: "기기의 강제 OTA 업데이트를 실행합니다."
+      responses:
+        '200':
+          description: "명령 전달 성공"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+
 
 components:
   schemas:
