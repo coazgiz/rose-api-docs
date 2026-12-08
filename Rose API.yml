@@ -968,8 +968,8 @@ paths:
                         description: "변경 반영 후 오디오 설정 메뉴 목록 (세트 화면 표시 순서)"
                         items:
                           $ref: '#/components/schemas/AudioSettingItem'
-
- /rose_ota_force_update:
+                          
+  /rose_ota_force_update:
     post:
       tags:
         - "Device"
@@ -982,7 +982,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommonResponse'
-
 
 components:
   schemas:
