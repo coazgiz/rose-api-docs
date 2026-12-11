@@ -859,6 +859,57 @@ paths:
                         description: "로그인 상태 (true: 로그인 완료, false: 미로그인)"
                         example: false
 
+  /rose_link_queue_get:
+    post:
+      tags:
+        - "RoseLink"
+      summary: "RoseLink 재생 큐 조회"
+      description: "현재 RoseLink(미러링)에서 재생 중인 앱의 패키지명, 활성 큐 ID, 전체 곡 수 및 재생 대기열 목록을 조회합니다."
+      responses:
+        '200':
+          description: "조회 성공"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RoseLinkQueueData'
+
+  /rose_link_queue_set:
+    post:
+      tags:
+        - "RoseLink"
+      summary: "RoseLink 재생 큐 항목 재생"
+      description: "재생 대기열(큐)에서 지정된 `queue_id` 항목을 선택하여 재생합니다. (`queue_id` 누락 또는 재생 실패 시 에러 코드 `E0002` 반환)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - queue_id
+              properties:
+                queue_id:
+                  type: integer
+                  format: int64
+                  description: "재생할 큐 항목의 고유 ID (필수)"
+                  example: 1
+                media_id:
+                  type: string
+                  description: "재생할 미디어 ID (선택 사항)"
+                  example: ""
+      responses:
+        '200':
+          description: "명령 전달 성공"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+
   /audio_setting_info_get:
     post:
       tags:
@@ -1313,6 +1364,46 @@ components:
             - "ja"
             - "fil"
             - "en"
+
+    RoseLinkQueueData:
+      type: object
+      properties:
+        packageName:
+          type: string
+          description: "현재 재생 중인 앱의 패키지명"
+          example: "com.spotify.music"
+        active_queue_id:
+          type: integer
+          format: int64
+          description: "현재 재생 중인 큐 항목의 ID"
+          example: 1
+        selectable:
+          type: boolean
+          description: "큐 항목 선택 재생 가능 여부"
+          example: true
+        total:
+          type: integer
+          description: "전체 큐 항목 개수"
+          example: 10
+        items:
+          type: array
+          description: "재생 대기열 항목 목록"
+          items:
+            type: object
+            properties:
+              queue_id:
+                type: integer
+                format: int64
+                example: 1
+              media_id:
+                type: string
+                example: "track_001"
+              title:
+                type: string
+                example: "Track Title"
+              artist:
+                type: string
+                example: "Artist Name"
 
     AudioSettingType:
       type: string
