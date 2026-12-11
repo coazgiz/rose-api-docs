@@ -1434,6 +1434,7 @@ components:
         | `INIT_VOLUME_SETTING_ON_OFF` | 토글 | Boolean | - | 전 모델 | 변경 시 `INIT_VOLUME_SETTING` 메뉴가 생기거나 사라짐 |
         | `INIT_VOLUME_SETTING` | 숫자 | Int | 0 ~ 99, 1 단위 | `INIT_VOLUME_SETTING_ON_OFF`가 true일 때 | 기본값 0 |
         | `APP_BIT_PERFECT` | 토글 | Boolean | - | RK3588 전 모델 (RK3399 없음) | 켤 때 안내 팝업 |
+        | `APPLE_MUSIC_VOLUME_NORMALIZATION` | 토글 | Boolean | - | RK3588, Apple Music 앱이 설치된 경우만 (RK3399 없음) | 기본값 false |
       enum:
         - SONG_OPTION
         - INOUT
@@ -1456,6 +1457,7 @@ components:
         - INIT_VOLUME_SETTING_ON_OFF
         - INIT_VOLUME_SETTING
         - APP_BIT_PERFECT
+        - APPLE_MUSIC_VOLUME_NORMALIZATION
       example: "GAPLESS"
 
     AudioSettingItem:
