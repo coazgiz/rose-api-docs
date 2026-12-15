@@ -1020,6 +1020,183 @@ paths:
                         items:
                           $ref: '#/components/schemas/AudioSettingItem'
                           
+  /remote_equalizer_hw_get:
+    post:
+      tags:
+        - "EqualizerHW"
+      summary: "하드웨어 EQ(DSP) 정보 조회"
+      description: |
+        하드웨어 EQ(DSP)의 상태와 설정값을 조회합니다. 요청의 `type`으로 조회할 정보를 고릅니다.
+
+        | type | 조회 내용 | 요청 필드 | 응답 `data` 필드 |
+        | --- | --- | --- | --- |
+        | 0 | EQ 활성화 상태 | - | `type`, `enable` |
+        | 1 | DSP 활성화 상태 | - | `type`, `dspEnable` |
+        | 2 | 고급 설정 통합 조회 | - | `type`, `balance`, `gain`, `dcBlock`, `drc`, `agl` |
+        | 3 | 프리셋 및 커스텀 밴드 전체 | - | `type`, `presetIndex`, `custom1` ~ `custom5` |
+        | 4 | 단일 프리셋 상세 | `presetIndex` | `type`, `presetIndex`, `bands` |
+
+        **응답 코드 주의**: 성공하면 `code`가 `"200"`이고 `data`가 있습니다. 조회에 실패하면(서비스 연결 실패, 지원하지 않는 `type`, 결과 없음) `code`가 `"G0000"`으로 오고 `data`가 없습니다. RC는 `data` 유무로 성공을 판단해야 합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: integer
+                  enum: [0, 1, 2, 3, 4]
+                  description: "조회 종류 (위 표 참고)"
+                  example: 0
+                presetIndex:
+                  type: integer
+                  description: "type 4일 때만 필수. 프리셋 인덱스 (EqualizerHwData 참고)"
+                  example: 7
+            examples:
+              eqEnable:
+                summary: "EQ 활성화 상태"
+                value: { type: 0 }
+              singlePreset:
+                summary: "Custom 1 프리셋 상세"
+                value: { type: 4, presetIndex: 7 }
+      responses:
+        '200':
+          description: "조회 성공 (`code` = \"200\")"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EqualizerHwData'
+              examples:
+                eqEnable:
+                  summary: "type 0"
+                  value:
+                    code: "200"
+                    status: { errorCd: "", errorMsg: "", outs: "OK" }
+                    version: "1.0.9"
+                    data: { type: 0, enable: true }
+                advanced:
+                  summary: "type 2"
+                  value:
+                    code: "200"
+                    status: { errorCd: "", errorMsg: "", outs: "OK" }
+                    version: "1.0.9"
+                    data:
+                      type: 2
+                      balance: { isEnabled: true, value: 0.0 }
+                      gain: { isEnabled: true, value: 0.0, invert: false }
+                      dcBlock: { isEnabled: true, value: 10.0 }
+                      drc: { isEnabled: true, tc: 100.0, atc: 10.0, rtc: 100.0, d1: -40.0, d2: -20.0, r1: 4.0, r2: 2.0, o1: 0.0, o2: 0.0 }
+                      agl: { isEnabled: true, tc: 100.0, atc: 10.0, rtc: 100.0, th: -20.0 }
+
+  /remote_equalizer_hw_apply:
+    post:
+      tags:
+        - "EqualizerHW"
+      summary: "하드웨어 EQ(DSP) 즉시 적용 (저장 안 함)"
+      description: |
+        값을 세트에 저장하지 않고 하드웨어에 바로 적용합니다. 슬라이더 드래그처럼 실시간으로 소리를 확인하는 용도입니다. 값을 확정해서 저장하려면 `remote_equalizer_hw_set`을 호출합니다.
+
+        | type | 동작 | 요청 필드 |
+        | --- | --- | --- |
+        | 0 | 고급 설정 실시간 적용 (일부 필드만 보내도 됨) | `balance`, `gain`, `dcBlock`, `drc`, `agl` 중 바꿀 것 |
+        | 1 | 밴드 실시간 적용 | 밴드 1개: `bandIndex` + `band` / 전체 10개: `bands` |
+        | 2 | 고급 설정 원복 | 없음 |
+        | 3 | HW 이퀄라이저 + DSP 원복 | 없음 |
+
+        **응답 코드 주의**: 성공하면 `code`가 `"200"`입니다. 실패하면(서비스 연결 실패, 지원하지 않는 `type`) `code`가 `"G0000"`으로 오며 실패 사유는 내려오지 않습니다. 응답에 `data`는 없습니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EqualizerHwData'
+            examples:
+              advancedPartial:
+                summary: "type 0: balance만 변경"
+                value: { type: 0, balance: { value: -1.5 } }
+              singleBand:
+                summary: "type 1: B1 밴드 1개 조작"
+                value: { type: 1, bandIndex: 0, band: { isEnabled: true, type: 3, freq: 31.0, gain: 4.5, q: 1.0 } }
+              restoreAdvanced:
+                summary: "type 2: 고급 설정 원복"
+                value: { type: 2 }
+      responses:
+        '200':
+          description: "적용 성공 (`code` = \"200\")"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+              example:
+                code: "200"
+                status: { errorCd: "", errorMsg: "", outs: "OK" }
+                version: "1.0.9"
+
+  /remote_equalizer_hw_set:
+    post:
+      tags:
+        - "EqualizerHW"
+      summary: "하드웨어 EQ(DSP) 적용 및 저장"
+      description: |
+        하드웨어에 적용하고 세트에 영구 저장합니다. 마스터 켜기/끄기, 프리셋 변경, 편집 완료처럼 값을 확정할 때 사용합니다.
+
+        | type | 동작 | 요청 필드 |
+        | --- | --- | --- |
+        | 0 | EQ 마스터 활성화 저장 | `enable` |
+        | 1 | DSP 마스터 활성화 저장 | `dspEnable` |
+        | 2 | 고급 설정 영구 저장 (빠진 필드는 세트의 기존 값 유지) | `balance`, `gain`, `dcBlock`, `drc`, `agl` |
+        | 3 | 프리셋 선택 또는 커스텀 밴드 저장 | 프리셋 선택: `presetIndex` / 커스텀 저장: `presetIndex` + `custom1` ~ `custom5` 중 해당 슬롯 |
+
+        **응답 코드 주의**: 성공하면 `code`가 `"200"`이고, 실패하면 `"G0000"`입니다(`remote_equalizer_hw_apply`와 같음). 응답에 `data`는 없습니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EqualizerHwData'
+            examples:
+              eqEnable:
+                summary: "type 0: EQ 켜기"
+                value: { type: 0, enable: true }
+              selectPreset:
+                summary: "type 3: Pop 프리셋 선택"
+                value: { type: 3, presetIndex: 0 }
+              saveCustom:
+                summary: "type 3: Custom 1 저장 (밴드 10개 전체)"
+                value:
+                  type: 3
+                  presetIndex: 7
+                  custom1:
+                    - { isEnabled: true, type: 3, freq: 31.0, gain: 4.5, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 62.0, gain: 3.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 125.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 250.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 500.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 1000.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 2000.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 4000.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 8000.0, gain: 0.0, q: 1.0 }
+                    - { isEnabled: true, type: 3, freq: 16000.0, gain: 2.0, q: 1.0 }
+      responses:
+        '200':
+          description: "저장 성공 (`code` = \"200\")"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+              example:
+                code: "200"
+                status: { errorCd: "", errorMsg: "", outs: "OK" }
+                version: "1.0.9"
+
   /rose_ota_force_update:
     post:
       tags:
@@ -1404,6 +1581,264 @@ components:
               artist:
                 type: string
                 example: "Artist Name"
+
+    EqualizerHwData:
+      type: object
+      description: |
+        하드웨어 EQ(DSP) 요청·응답 공용 데이터. `type`에 따라 쓰는 필드가 다르고, 쓰지 않는 필드는 보내지 않습니다. 값은 모두 선택(optional)입니다.
+
+        **프리셋 인덱스 (`presetIndex`)**
+
+        | Index | 이름 | 비고 |
+        | --- | --- | --- |
+        | 0 | Pop | 고정 |
+        | 1 | Basic | 고정 (Flat) |
+        | 2 | HipHop | 고정 |
+        | 3 | Classic | 고정 |
+        | 4 | Dance | 고정 |
+        | 5 | Jazz | 고정 |
+        | 6 | Folk | 고정 |
+        | 7 | Custom 1 | 사용자 설정 |
+        | 8 | Rock | 고정 |
+        | 9 | Custom 2 | 사용자 설정 |
+        | 10 | HeavyMetal | 고정 |
+        | 11 | Custom 3 | 사용자 설정 |
+        | 12 | Custom 4 | 사용자 설정 |
+        | 13 | Custom 5 | 사용자 설정 |
+
+        **밴드 인덱스 (`bandIndex`)**: 0 = B1, 1 = B2, ... 9 = B10 (밴드는 10개). 기본 주파수는 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k (Hz)입니다.
+
+        **주파수 응답 곡선**: RC에서 EQ 곡선 차트를 그릴 때는 W3C Audio EQ Cookbook(https://www.w3.org/TR/audio-eq-cookbook/)의 표준 공식을 사용합니다.
+      properties:
+        type:
+          type: integer
+          description: "명령/조회 종류. 의미는 API(get / apply / set)마다 다릅니다. 각 API 설명의 표를 참고하세요."
+          example: 0
+        enable:
+          type: boolean
+          description: "EQ 활성화 여부 (get type 0, set type 0)"
+          example: true
+        dspEnable:
+          type: boolean
+          description: "DSP 활성화 여부 (get type 1, set type 1)"
+          example: true
+        balance:
+          $ref: '#/components/schemas/EqualizerHwBalance'
+        gain:
+          $ref: '#/components/schemas/EqualizerHwGain'
+        dcBlock:
+          $ref: '#/components/schemas/EqualizerHwDcBlock'
+        drc:
+          $ref: '#/components/schemas/EqualizerHwDrc'
+        agl:
+          $ref: '#/components/schemas/EqualizerHwAgl'
+        presetIndex:
+          type: integer
+          description: "프리셋 인덱스 (0 ~ 13)"
+          example: 7
+        bandIndex:
+          type: integer
+          minimum: 0
+          maximum: 9
+          description: "밴드 1개만 조작할 때의 밴드 인덱스 (apply type 1)"
+          example: 0
+        band:
+          $ref: '#/components/schemas/EqualizerHwBand'
+        bands:
+          type: array
+          description: "밴드 10개 전체 (apply type 1, get type 4 응답)"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+        custom1:
+          type: array
+          description: "Custom 1 슬롯의 밴드 10개 (get type 3 응답, set type 3 요청)"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+        custom2:
+          type: array
+          description: "Custom 2 슬롯의 밴드 10개"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+        custom3:
+          type: array
+          description: "Custom 3 슬롯의 밴드 10개"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+        custom4:
+          type: array
+          description: "Custom 4 슬롯의 밴드 10개"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+        custom5:
+          type: array
+          description: "Custom 5 슬롯의 밴드 10개"
+          items:
+            $ref: '#/components/schemas/EqualizerHwBand'
+
+    EqualizerHwBalance:
+      type: object
+      description: "좌우 밸런스"
+      properties:
+        isEnabled:
+          type: boolean
+          example: true
+        value:
+          type: number
+          format: float
+          example: 0.0
+
+    EqualizerHwGain:
+      type: object
+      description: "게인"
+      properties:
+        isEnabled:
+          type: boolean
+          example: true
+        value:
+          type: number
+          format: float
+          example: 0.0
+        invert:
+          type: boolean
+          description: "위상 반전 여부"
+          example: false
+
+    EqualizerHwDcBlock:
+      type: object
+      description: "DC Block"
+      properties:
+        isEnabled:
+          type: boolean
+          example: true
+        value:
+          type: number
+          format: float
+          example: 10.0
+
+    EqualizerHwDrc:
+      type: object
+      description: "DRC (Dynamic Range Control)"
+      properties:
+        isEnabled:
+          type: boolean
+          description: "DRC 활성화 여부"
+          example: true
+        tc:
+          type: number
+          format: float
+          description: "Time Constant"
+          example: 100.0
+        atc:
+          type: number
+          format: float
+          description: "Attack Time Constant"
+          example: 10.0
+        rtc:
+          type: number
+          format: float
+          description: "Release Time Constant"
+          example: 100.0
+        d1:
+          type: number
+          format: float
+          description: "Threshold/Knee 관련 파라미터 1"
+          example: -40.0
+        d2:
+          type: number
+          format: float
+          description: "Threshold/Knee 관련 파라미터 2"
+          example: -20.0
+        r1:
+          type: number
+          format: float
+          description: "Ratio 관련 파라미터 1"
+          example: 4.0
+        r2:
+          type: number
+          format: float
+          description: "Ratio 관련 파라미터 2"
+          example: 2.0
+        o1:
+          type: number
+          format: float
+          description: "Output Gain 관련 파라미터 1"
+          example: 0.0
+        o2:
+          type: number
+          format: float
+          description: "Output Gain 관련 파라미터 2"
+          example: 0.0
+
+    EqualizerHwAgl:
+      type: object
+      description: "AGL (Automatic Gain Limiter)"
+      properties:
+        isEnabled:
+          type: boolean
+          description: "AGL 활성화 여부"
+          example: true
+        tc:
+          type: number
+          format: float
+          description: "Time Constant"
+          example: 100.0
+        atc:
+          type: number
+          format: float
+          description: "Attack Time Constant"
+          example: 10.0
+        rtc:
+          type: number
+          format: float
+          description: "Release Time Constant"
+          example: 100.0
+        th:
+          type: number
+          format: float
+          description: "Threshold (dB)"
+          example: -20.0
+
+    EqualizerHwBand:
+      type: object
+      description: "밴드 1개"
+      properties:
+        isEnabled:
+          type: boolean
+          description: "해당 밴드 사용 여부"
+          example: true
+        type:
+          type: integer
+          description: |
+            필터 타입
+            - 0 Low Pass (저역 통과)
+            - 1 High Pass (고역 통과)
+            - 2 Notch (특정 주파수 제거)
+            - 3 Peaking EQ (일반 EQ 밴드, 기본값)
+            - 4 Band Pass (특정 대역 통과)
+            - 5 All Pass (위상 조절)
+            - 6 Low Shelf (저역 부스트/컷)
+            - 7 High Shelf (고역 부스트/컷)
+          enum: [0, 1, 2, 3, 4, 5, 6, 7]
+          example: 3
+        freq:
+          type: number
+          format: float
+          description: "주파수 (Hz)"
+          example: 31.0
+        gain:
+          type: number
+          format: float
+          minimum: -24.0
+          maximum: 24.0
+          description: "게인 (dB)"
+          example: 4.5
+        q:
+          type: number
+          format: float
+          minimum: 0.1
+          maximum: 10.0
+          description: "Q Factor"
+          example: 1.0
 
     AudioSettingType:
       type: string
