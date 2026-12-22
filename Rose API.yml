@@ -1211,6 +1211,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonResponse'
 
+  /rose_ota_update_check_get:
+    post:
+      tags:
+        - "Device"
+      summary: "OTA 업데이트 가능 여부 조회"
+      description: "기기의 OTA 업데이트 가능 여부를 확인합니다."
+      responses:
+        '200':
+          description: "조회 성공"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      update:
+                        type: boolean
+                        description: "OTA 업데이트 가능 여부 (true: 업데이트 가능, false: 최신 버전)"
+                        example: true
+
 components:
   schemas:
     CommonResponse:
