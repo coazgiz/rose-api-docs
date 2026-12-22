@@ -1202,7 +1202,37 @@ paths:
       tags:
         - "Device"
       summary: "강제 OTA 업데이트 실행"
-      description: "기기의 강제 OTA 업데이트를 실행합니다."
+      description: "기기의 강제 OTA 업데이트를 실행합니다. 요청 본문(Body)을 생략하거나 `type`이 `0`이면 일반 업데이트를 진행하며, `1` 또는 `2`를 전달해 업데이트 완료 후 전원 동작(종료/대기모드)을 예약할 수 있습니다."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: integer
+                  enum: [0, 1, 2]
+                  default: 0
+                  description: |
+                    업데이트 후 동작 모드 (미전달 시 기본값 0)
+                    - `0`: 일반 업데이트 (기본)
+                    - `1`: 업데이트 후 종료
+                    - `2`: 업데이트 후 대기모드
+                  example: 0
+            examples:
+              defaultUpdate:
+                summary: "일반 업데이트 (기본)"
+                value:
+                  type: 0
+              updateAndPowerOff:
+                summary: "업데이트 후 종료"
+                value:
+                  type: 1
+              updateAndStandby:
+                summary: "업데이트 후 대기모드"
+                value:
+                  type: 2
       responses:
         '200':
           description: "명령 전달 성공"
